@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>냥덤 프로모션 키 관리</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: #0f1117; color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif;
+      display: flex; justify-content: center; padding: 20px 14px; min-height: 100vh;
+    }
+    .wrap { width: 100%; max-width: 440px; }
+    .card {
+      background: #181b24; border: 1px solid #2a2f3d; border-radius: 18px;
+      padding: 22px 18px; box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+    }
+    h1 { font-size: 19px; margin-bottom: 16px; text-align: center; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 18px; }
+    .tab {
+      background: #222736; border: 1px solid #32394d; color: #94a3b8;
+      padding: 12px 8px; border-radius: 12px; font-weight: 700; font-size: 14px;
+      cursor: pointer; text-align: center; transition: 0.15s;
+    }
+    .tab.active-steam { background: #1b2838; border-color: #66c0f4; color: #fff; }
+    .tab.active-google { background: #064e3b; border-color: #10b981; color: #fff; }
+    .count { display: block; font-size: 12px; font-weight: 500; margin-top: 4px; opacity: 0.85; }
+    label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 6px; font-weight: 600; }
+    input {
+      width: 100%; padding: 13px 14px; border-radius: 12px; border: 1px solid #334155;
+      background: #0f1117; color: #fff; font-size: 15px; margin-bottom: 14px; outline: none;
+    }
+    input:focus { border-color: #60a5fa; }
+    .btn {
+      width: 100%; padding: 14px; border-radius: 12px; border: none;
+      font-size: 15px; font-weight: 700; cursor: pointer; color: #fff; transition: 0.15s;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: #2563eb; margin-bottom: 10px; }
+    .btn-secondary { background: #272d3d; border: 1px solid #3b4459; color: #e2e8f0; font-size: 14px; }
+    .result-box {
+      margin-top: 16px; padding: 14px; border-radius: 12px;
+      background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.4);
+      text-align: center; display: none;
+    }
+    .key-text {
+      font-family: monospace; font-size: 17px; font-weight: 800; color: #34d399;
+      margin: 8px 0; word-break: break-all; user-select: all;
+    }
+    .copy-mini {
+      background: #059669; color: #fff; border: none; padding: 7px 14px;
+      border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .history-wrap { margin-top: 16px; display: none; }
+    .history-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; font-size: 13px; color: #94a3b8;
+    }
+    .history-list { max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .h-item {
+      background: #12151e; border: 1px solid #262c3a; border-radius: 10px; padding: 10px 12px;
+      font-size: 13px;
+    }
+    .h-top { display: flex; justify-content: space-between; color: #94a3b8; font-size: 11px; margin-bottom: 4px; }
+    .h-memo { font-weight: 700; color: #f8fafc; margin-bottom: 4px; }
+    .h-key { font-family: monospace; font-size: 12px; color: #60a5fa; word-break: break-all; }
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: #0f172a; border: 1px solid #475569; color: #fff;
+      padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      opacity: 0; pointer-events: none; transition: 0.25s; z-index: 99;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- 로그인 화면 -->
+    <div id="login-card" class="card">
+      <h1>🔒 냥덤 프로모션 키 관리</h1>
+      <label>비밀번호</label>
+      <input type="password" id="pw-input" placeholder="비밀번호 입력" onkeydown="if(event.key==='Enter') login()">
+      <button class="btn btn-primary" id="login-btn" onclick="login()">잠금 해제</button>
+    </div>
+
+    <!-- 메인 화면 -->
+    <div id="main-card" class="card hidden">
+      <h1>🔑 프로모션 키 발급기</h1>
+      <div class="tabs">
+        <div id="tab-steam" class="tab active-steam" onclick="selectTab('스팀프로모션')">
+          Steam
+          <span id="cnt-steam" class="count">남음: -</span>
+        </div>
+        <div id="tab-google" class="tab" onclick="selectTab('구글프로모션')">
+          Google Play
+          <span id="cnt-google" class="count">남음: -</span>
+        </div>
+      </div>
+
+      <label>사용 용도 / 받는 사람 (필수)</label>
+      <input type="text" id="memo-input" placeholder="예: 유튜버 OOO, 지인 홍길동" oninput="toggleIssueBtn()">
+
+      <button class="btn btn-primary" id="issue-btn" onclick="issueKey()" disabled>다음 키 발급 및 복사</button>
+      <button class="btn btn-secondary" id="history-btn" onclick="toggleHistory()">사용 내역 전체보기 (읽기 전용)</button>
+
+      <div id="result-box" class="result-box">
+        <div style="font-size:12px; color:#a7f3d0;">발급 및 클립보드 복사 완료!</div>
+        <div id="issued-key" class="key-text"></div>
+        <button class="copy-mini" onclick="copyText(currentKey)">다시 복사</button>
+      </div>
+
+      <div id="history-wrap" class="history-wrap">
+        <div class="history-header">
+          <span id="history-title">사용 내역</span>
+          <span id="history-count"></span>
+        </div>
+        <div id="history-list" class="history-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbw7wI7b5dPF_hWnRd4i2xB0dAKKae-L6U2VKY1dd0lwSW--YIB_ZteTKHrHkkSjrNF6xQ/exec";
+    let savedPw = localStorage.getItem('nyangdom_promo_pw') || '';
+    let currentSheet = '스팀프로모션';
+    let currentKey = '';
+    let historyOpen = false;
+
+    async function callApi(payload) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        credentials: 'omit',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || '요청 처리 중 오류가 발생했습니다.');
+      return json.data;
+    }
+
+    window.onload = function() {
+      if (savedPw) {
+        document.getElementById('pw-input').value = savedPw;
+        login(true);
+      }
+    };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    async function login(isAuto = false) {
+      const pw = document.getElementById('pw-input').value;
+      if (!pw) return;
+      const btn = document.getElementById('login-btn');
+      btn.disabled = true;
+      btn.textContent = '확인 중...';
+
+      try {
+        const summary = await callApi({ action: 'getSummary', pw: pw });
+        savedPw = pw;
+        localStorage.setItem('nyangdom_promo_pw', pw);
+        document.getElementById('login-card').classList.add('hidden');
+        document.getElementById('main-card').classList.remove('hidden');
+        updateCounts(summary);
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = '잠금 해제';
+        localStorage.removeItem('nyangdom_promo_pw');
+        if (!isAuto) showToast(err.message);
+      }
+    }
+
+    function updateCounts(summary) {
+      document.getElementById('cnt-steam').textContent = `남음: ${summary.steam.remaining} / 사용: ${summary.steam.used}`;
+      document.getElementById('cnt-google').textContent = `남음: ${summary.google.remaining} / 사용: ${summary.google.used}`;
+    }
+
+    function selectTab(sheetName) {
+      currentSheet = sheetName;
+      document.getElementById('tab-steam').className = 'tab' + (sheetName === '스팀프로모션' ? ' active-steam' : '');
+      document.getElementById('tab-google').className = 'tab' + (sheetName === '구글프로모션' ? ' active-google' : '');
+      document.getElementById('result-box').style.display = 'none';
+      if (historyOpen) loadHistory();
+    }
+
+    function toggleIssueBtn() {
+      const memo = document.getElementById('memo-input').value.trim();
+      document.getElementById('issue-btn').disabled = !memo;
+    }
+
+    async function issueKey() {
+      const memo = document.getElementById('memo-input').value.trim();
+      if (!memo) return;
+      const btn = document.getElementById('issue-btn');
+      btn.disabled = true;
+      btn.textContent = '발급 중...';
+
+      try {
+        const res = await callApi({ action: 'issueNextKey', pw: savedPw, sheetName: currentSheet, memo: memo });
+        currentKey = res.key;
+        document.getElementById('issued-key').textContent = res.key;
+        document.getElementById('result-box').style.display = 'block';
+        document.getElementById('memo-input').value = '';
+        updateCounts(res.summary);
+        copyText(res.key);
+        btn.textContent = '다음 키 발급 및 복사';
+        btn.disabled = true;
+        if (historyOpen) loadHistory();
+      } catch (err) {
+        showToast(err.message);
+        btn.textContent = '다음 키 발급 및 복사';
+        toggleIssueBtn();
+      }
+    }
+
+    function toggleHistory() {
+      historyOpen = !historyOpen;
+      const wrap = document.getElementById('history-wrap');
+      const btn = document.getElementById('history-btn');
+      if (historyOpen) {
+        wrap.style.display = 'block';
+        btn.textContent = '사용 내역 닫기';
+        loadHistory();
+      } else {
+        wrap.style.display = 'none';
+        btn.textContent = '사용 내역 전체보기 (읽기 전용)';
+      }
+    }
+
+    async function loadHistory() {
+      const listEl = document.getElementById('history-list');
+      listEl.innerHTML = '<div style="text-align:center; padding:16px; color:#64748b; font-size:13px;">불러오는 중...</div>';
+      document.getElementById('history-title').textContent = `${currentSheet} 사용 내역`;
+
+      try {
+        const items = await callApi({ action: 'getUsedHistory', pw: savedPw, sheetName: currentSheet });
+        document.getElementById('history-count').textContent = `총 ${items.length}건`;
+        if (!items.length) {
+          listEl.innerHTML = '<div style="text-align:center; padding:16px; color:#64748b; font-size:13px;">사용된 키가 없습니다.</div>';
+          return;
+        }
+        listEl.innerHTML = items.map(item => `
+          <div class="h-item">
+            <div class="h-top"><span>#${item.no} · ${item.status}</span><span>${item.date}</span></div>
+            <div class="h-memo">${escapeHtml(item.memo)}</div>
+            <div class="h-key">${escapeHtml(item.key)}</div>
+          </div>
+        `).join('');
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('클립보드에 복사되었습니다!')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('클립보드에 복사되었습니다!');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+  </script>
+</body>
+</html>
